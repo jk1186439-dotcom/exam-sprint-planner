@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>考前排程 Exam Sprint Planner — 按考试日期自动排复习计划</title>
+<meta name="description" content="输入科目、考试日期、掌握度与学分权重，本地自动生成每日复习排程：间隔重复、考前模拟卷、ICS 日历与 Markdown 导出。离线、无需注册、数据不出浏览器。">
+<style>
+:root{--paper:#f7f3ea;--ink:#1c2430;--muted:#66707e;--line:#ddd3bf;--red:#c8402a;--teal:#0f766e;--amber:#b45309;--card:#fffdf7;--focus:#0f766e}
+body.dark{--paper:#14181f;--ink:#ece7db;--muted:#9aa3ae;--line:#333a45;--card:#1c212a;--red:#f0705a;--teal:#2dd4bf;--amber:#fbbf24}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+ background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% 32px}
+a{color:var(--teal)}button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 18px 64px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;border-bottom:3px double var(--ink);padding:18px 0 14px}
+h1{font-family:"Songti SC","STSong",serif;font-size:clamp(30px,5vw,46px);margin:0;letter-spacing:.02em}
+h1 .en{display:block;font:600 13px/1.4 system-ui;letter-spacing:.28em;color:var(--red);text-transform:uppercase}
+.lede{max-width:640px;color:var(--muted);margin:6px 0 0}
+.badge{border:1.5px solid var(--red);color:var(--red);padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;transform:rotate(-2deg)}
+.layout{display:grid;grid-template-columns:340px 1fr;gap:26px;margin-top:26px;align-items:start}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 2px 0 var(--line)}
+.panel h2{font-family:"Songti SC","STSong",serif;font-size:20px;margin:0 0 4px}
+.hint{color:var(--muted);font-size:13px;margin:0 0 14px}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
+input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--ink);background:var(--ink);color:var(--paper);
+ padding:10px 16px;border-radius:10px;cursor:pointer;font-weight:700;transition:transform .15s,opacity .15s}
+.btn:hover{transform:translateY(-1px)}.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;color:var(--ink)}.btn.small{padding:6px 11px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.subject{border:1px solid var(--line);border-left:6px solid var(--teal);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--paper)}
+.subject b{font-size:16px}.subject .meta{color:var(--muted);font-size:13px}
+.subject .ops{float:right;display:flex;gap:6px}
+.linkbtn{background:none;border:none;color:var(--teal);cursor:pointer;font-size:13px;padding:2px 4px}
+.linkbtn.danger{color:var(--red)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{border-top:3px solid var(--ink);padding-top:8px}.stat .n{font-family:"Songti SC",serif;font-size:30px;line-height:1.1}
+.stat .k{color:var(--muted);font-size:12px;letter-spacing:.12em}
+.progress{height:10px;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:var(--paper);margin:6px 0 20px}
+.progress i{display:block;height:100%;background:var(--teal);width:0;transition:width .4s ease}
+.day{margin:0 0 22px}
+.day h3{font-family:"Songti SC",serif;font-size:19px;margin:0 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.day h3 .sum{font:600 12px system-ui;color:var(--muted);letter-spacing:.08em}
+.day.today h3{color:var(--red)}
+.session{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);
+ border-radius:11px;padding:11px 14px;margin:8px 0;transition:opacity .2s}
+.session.done{opacity:.5}.session.done .name{text-decoration:line-through}
+.session input[type=checkbox]{width:20px;height:20px;accent-color:var(--teal);flex:none}
+.session .name{font-weight:700}.session .meta{color:var(--muted);font-size:13px}
+.session .mins{margin-left:auto;font-family:"Songti SC",serif;font-size:20px;white-space:nowrap}
+.tag{font-size:11px;font-weight:700;border:1px solid currentColor;border-radius:99px;padding:1px 8px;color:var(--amber)}
+.tag.mock{color:var(--red)}
+.empty{border:1.5px dashed var(--line);border-radius:14px;padding:34px 20px;text-align:center;color:var(--muted)}
+.msg{min-height:22px;font-size:14px;margin-top:10px}.msg.err{color:var(--red)}.msg.ok{color:var(--teal)}
+footer{margin-top:44px;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:13px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media print{body{background:#fff}.panel,.toolbar,header .badge,footer{display:none}.layout{grid-template-columns:1fr}.session{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1><span class="en">Exam Sprint Planner</span>考前排程</h1>
+    <p class="lede">把科目、考试日期、掌握度和学分权重填进来，本地自动排出每天学什么、学多久：弱科多排、间隔重复、考前一天留给模拟卷。数据只存在你的浏览器。</p>
+  </div>
+  <span class="badge">离线可用 · 无需注册</span>
+</header>
+
+<div class="layout">
+  <div>
+    <section class="panel" aria-labelledby="add-h">
+      <h2 id="add-h">添加科目</h2>
+      <p class="hint">掌握度越低、学分越高，排到的复习时间越多。</p>
+      <form id="subject-form">
+        <label for="f-name">科目名称</label>
+        <input id="f-name" required maxlength="40" placeholder="例：高等数学" autocomplete="off">
+        <label for="f-exam">考试日期</label>
+        <input id="f-exam" type="date" required>
+        <div class="row">
+          <div><label for="f-mastery">掌握度（1–5）</label>
+            <select id="f-mastery"><option value="1">1 几乎没学</option><option value="2" selected>2 不太会</option><option value="3">3 一般</option><option value="4">4 比较熟</option><option value="5">5 很熟</option></select></div>
+          <div><label for="f-weight">学分 / 权重</label>
+            <input id="f-weight" type="number" min="1" max="10" step="0.5" value="4" required></div>
+        </div>
+        <label for="f-chapters">章节数</label>
+        <input id="f-chapters" type="number" min="1" max="60" value="10" required>
+        <div class="toolbar"><button class="btn" type="submit" id="submit-btn">加入排程</button>
+        <button class="btn ghost" type="button" id="sample-btn">载入虚构示例</button></div>
+        <p class="msg" id="form-msg" role="status"></p>
+      </form>
+    </section>
+
+    <section class="panel" style="margin-top:18px" aria-labelledby="set-h">
+      <h2 id="set-h">排程设置</h2>
+      <label for="s-start">计划开始日</label><input id="s-start" type="date">
+      <div class="row">
+        <div><label for="s-daily">每天可用（分钟）</label><input id="s-daily" type="number" min="30" max="720" step="10" value="240"></div>
+        <div><label for="s-session">单节时长（分钟）</label><input id="s-session" type="number" min="15" max="120" step="5" value="50"></div>
+      </div>
+      <label for="s-hour">日历导出开始时间（时）</label><input id="s-hour" type="number" min="0" max="20" value="9">
+      <div class="toolbar">
+        <button class="btn ghost small" id="today-btn" type="button">从今天重排</button>
+        <button class="btn ghost small" id="theme-btn" type="button">深色 / 浅色</button>
+        <button class="btn ghost small" id="clear-btn" type="button">清空全部数据</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="list-h" style="margin-top:18px">
+      <h2 id="list-h" style="font-family:'Songti SC',serif">我的科目</h2>
+      <div id="subject-list"></div>
+    </section>
+  </div>
+
+  <main aria-labelledby="plan-h">
+    <h2 id="plan-h" class="sr" style="font-family:'Songti SC',serif;margin-top:0">复习排程</h2>
+    <div class="stats">
+      <div class="stat"><div class="n" id="st-subjects">0</div><div class="k">科目</div></div>
+      <div class="stat"><div class="n" id="st-sessions">0</div><div class="k">总节数</div></div>
+      <div class="stat"><div class="n" id="st-hours">0</div><div class="k">总时长（小时）</div></div>
+      <div class="stat"><div class="n" id="st-done">0%</div><div class="k">已完成</div></div>
+    </div>
+    <div class="progress" aria-hidden="true"><i id="progress-bar"></i></div>
+    <div class="toolbar">
+      <button class="btn small" id="ics-btn" type="button">导出日历 .ics</button>
+      <button class="btn ghost small" id="md-btn" type="button">复制 Markdown</button>
+      <button class="btn ghost small" id="json-btn" type="button">导出备份 JSON</button>
+      <button class="btn ghost small" id="import-btn" type="button">导入备份</button>
+      <input type="file" id="import-file" accept="application/json" hidden>
+      <button class="btn ghost small" id="print-btn" type="button">打印</button>
+    </div>
+    <p class="msg" id="plan-msg" role="status"></p>
+    <div id="plan"></div>
+  </main>
+</div>
+
+<footer>排程算法：目标时长 = 学分 × 掌握度缺口 × 章节量（有上下限）；每日按「权重 × 薄弱度 × 临考紧迫度」分配，同一科目尽量隔天出现（间隔重复），考前一天固定模拟卷+错题。计划是建议，不是保证——请结合老师划的重点调整。开源 MIT，数据仅存 localStorage。</footer>
+</div>
+<script src="planner.js"></script>
+<script>
+(function(){
+'use strict';
+var KEY='exam-sprint-planner-v1';
+var today=new Date(); var todayStr=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+var state={subjects:[],settings:{start:todayStr,dailyMinutes:240,sessionMinutes:50,startHour:9},done:{},dark:false};
+try{var saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&Array.isArray(saved.subjects))state=saved;}catch(e){}
+var editingId=null;
+var $=function(id){return document.getElementById(id)};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function msg(id,text,cls){var el=$(id);el.textContent=text||'';el.className='msg '+(cls||'')}
+function currentPlan(){return window.ExamPlanner.generatePlan(state.subjects,state.settings)}
+
+function render(){
+  document.body.classList.toggle('dark',!!state.dark);
+  $('s-start').value=state.settings.start;
+  $('s-daily').value=state.settings.dailyMinutes;
+  $('s-session').value=state.settings.sessionMinutes;
+  $('s-hour').value=(state.settings.startHour==null?9:state.settings.startHour);
+  var plan0=currentPlan(); var alloc={}; (plan0.targets||[]).forEach(function(t){alloc[t.id]=t});
+  var list=$('subject-list');
+  if(!state.subjects.length){list.innerHTML='<div class="empty">还没有科目。添加第一门，或载入虚构示例看看效果。</div>';}
+  else list.innerHTML=state.subjects.map(function(s){
+    var days=window.ExamPlanner.daysBetween(window.ExamPlanner.parseDate(todayStr),window.ExamPlanner.parseDate(s.exam));
+    return '<div class="subject"><span class="ops"><button class="linkbtn" data-edit="'+s.id+'">编辑</button>'+
+      '<button class="linkbtn danger" data-del="'+s.id+'">删除</button></span><b>'+esc(s.name)+'</b>'+
+      '<div class="meta">考试 '+esc(s.exam)+(days>=0?'（还有 '+days+' 天）':'（已过）')+' · 掌握度 '+s.mastery+'/5 · 权重 '+s.weight+' · '+s.chapters+' 章'+(alloc[s.id]?' · 已排 '+alloc[s.id].allocated+'/'+alloc[s.id].target+' 分钟':'')+'</div></div>';
+  }).join('');
+  var plan=currentPlan();
+  $('st-subjects').textContent=state.subjects.length;
+  $('st-sessions').textContent=plan.totalSessions;
+  $('st-hours').textContent=(plan.totalMinutes/60).toFixed(1);
+  var doneCount=0;
+  plan.days.forEach(function(d){d.sessions.forEach(function(x){if(state.done[x.id])doneCount++})});
+  var pct=plan.totalSessions?Math.round(doneCount/plan.totalSessions*100):0;
+  $('st-done').textContent=pct+'%'; $('progress-bar').style.width=pct+'%';
+  ['ics-btn','md-btn','json-btn','print-btn'].forEach(function(id){$(id).disabled=!plan.totalSessions});
+  var box=$('plan');
+  if(!plan.days.length){box.innerHTML='<div class="empty">暂无排程。添加科目后，这里会按天列出复习安排；考试日期须晚于计划开始日。</div>';return;}
+  box.innerHTML=plan.days.map(function(d){
+    var weekday='周'+'日一二三四五六'[window.ExamPlanner.parseDate(d.date).getUTCDay()];
+    return '<section class="day'+(d.date===todayStr?' today':'')+'"><h3>'+d.date+' '+weekday+
+      (d.date===todayStr?' · 今天':'')+'<span class="sum">'+d.sessions.length+' 节 · '+d.minutes+' 分钟</span></h3>'+
+      d.sessions.map(function(x){
+        var done=!!state.done[x.id];
+        return '<div class="session'+(done?' done':'')+'"><input type="checkbox" data-done="'+esc(x.id)+'" '+(done?'checked':'')+
+          ' aria-label="标记完成：'+esc(x.name)+' '+esc(x.type)+'"><div><span class="name">'+esc(x.name)+'</span> '+
+          '<span class="tag'+(x.type.indexOf('模拟')>=0?' mock':'')+'">'+esc(x.type)+'</span>'+
+          '<div class="meta">距考试 '+x.daysUntilExam+' 天</div></div><span class="mins">'+x.minutes+'′</span></div>';
+      }).join('')+'</section>';
+  }).join('');
+}
+
+$('subject-form').addEventListener('submit',function(ev){
+  ev.preventDefault();
+  var s={id:editingId||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
+    name:$('f-name').value.trim(),exam:$('f-exam').value,mastery:Number($('f-mastery').value),
+    weight:Number($('f-weight').value),chapters:Number($('f-chapters').value)};
+  var errors=window.ExamPlanner.validateSubject(s,state.settings.start);
+  if(errors.length){msg('form-msg',errors.join('；'),'err');return;}
+  if(editingId){state.subjects=state.subjects.map(function(x){return x.id===editingId?s:x});editingId=null;$('submit-btn').textContent='加入排程';}
+  else state.subjects.push(s);
+  state.subjects.sort(function(a,b){return a.exam<b.exam?-1:1});
+  save();render();ev.target.reset();$('f-mastery').value='2';$('f-weight').value='4';$('f-chapters').value='10';
+  msg('form-msg','已加入：'+s.name+'，排程已更新。','ok');
+});
+$('sample-btn').addEventListener('click',function(){
+  var base=window.ExamPlanner.parseDate(state.settings.start);
+  function plus(n){return window.ExamPlanner.fmtDate(window.ExamPlanner.addDays(base,n))}
+  state.subjects=[
+    {id:'demo-math',name:'高等数学（虚构示例）',exam:plus(10),mastery:2,weight:5,chapters:12},
+    {id:'demo-eng',name:'大学英语（虚构示例）',exam:plus(7),mastery:4,weight:3,chapters:8},
+    {id:'demo-circuit',name:'模拟电子技术（虚构示例）',exam:plus(14),mastery:1,weight:4,chapters:10}];
+  state.done={};save();render();msg('form-msg','已载入虚构示例，可直接改成你的科目。','ok');
+});
+document.addEventListener('click',function(ev){
+  var del=ev.target.getAttribute&&ev.target.getAttribute('data-del');
+  var edit=ev.target.getAttribute&&ev.target.getAttribute('data-edit');
+  if(del){state.subjects=state.subjects.filter(function(x){return x.id!==del});save();render();}
+  if(edit){var s=state.subjects.find(function(x){return x.id===edit});if(!s)return;editingId=edit;
+    $('f-name').value=s.name;$('f-exam').value=s.exam;$('f-mastery').value=String(s.mastery);
+    $('f-weight').value=s.weight;$('f-chapters').value=s.chapters;$('submit-btn').textContent='保存修改';
+    $('f-name').focus();window.scrollTo({top:0,behavior:'smooth'});}
+});
+document.addEventListener('change',function(ev){
+  var id=ev.target.getAttribute&&ev.target.getAttribute('data-done');
+  if(id){state.done[id]=ev.target.checked;if(!ev.target.checked)delete state.done[id];save();render();}
+});
+[['s-start','start',function(v){return v}],['s-daily','dailyMinutes',Number],['s-session','sessionMinutes',Number],['s-hour','startHour',Number]]
+.forEach(function(cfg){$(cfg[0]).addEventListener('change',function(ev){
+  var v=cfg[2](ev.target.value);if(v===''||(typeof v==='number'&&!isFinite(v)))return;
+  state.settings[cfg[1]]=v;save();render();});});
+$('today-btn').addEventListener('click',function(){
+  state.settings.start=todayStr;save();render();
+  msg('plan-msg','已从今天（'+todayStr+'）重新排程；过去日期的打卡不再计入新计划。','ok');});
+$('theme-btn').addEventListener('click',function(){state.dark=!state.dark;save();render();});
+$('clear-btn').addEventListener('click',function(){
+  if(!confirm('确定清空全部科目、排程进度与设置？此操作只影响本浏览器。'))return;
+  state={subjects:[],settings:{start:todayStr,dailyMinutes:240,sessionMinutes:50,startHour:9},done:{},dark:state.dark};
+  save();render();msg('plan-msg','已清空。','ok');});
+function download(name,text,type){var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},2000);}
+$('ics-btn').addEventListener('click',function(){download('exam-sprint-plan.ics',window.ExamPlanner.planToICS(currentPlan(),state.settings.startHour==null?9:state.settings.startHour),'text/calendar');
+  msg('plan-msg','已导出 .ics，可导入手机/电脑日历（每天 '+(state.settings.startHour==null?9:state.settings.startHour)+':00 起，节间休息 10 分钟）。','ok');});
+$('md-btn').addEventListener('click',function(){
+  var md=window.ExamPlanner.planToMarkdown(currentPlan(),state.subjects);
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(md).then(function(){msg('plan-msg','Markdown 计划已复制，可粘贴到笔记或发给同学。','ok')},function(){download('exam-sprint-plan.md',md,'text/markdown')});
+  else download('exam-sprint-plan.md',md,'text/markdown');});
+$('json-btn').addEventListener('click',function(){download('exam-sprint-backup.json',JSON.stringify(state,null,2),'application/json');
+  msg('plan-msg','备份已导出。注意：备份含你的科目与进度，请自行保管。','ok');});
+$('import-btn').addEventListener('click',function(){$('import-file').click()});
+$('import-file').addEventListener('change',function(ev){
+  var f=ev.target.files[0];if(!f)return;
+  f.text().then(function(text){var data=JSON.parse(text);
+    if(!data||!Array.isArray(data.subjects)||!data.settings)throw new Error('bad');
+    state={subjects:data.subjects,settings:data.settings,done:data.done||{},dark:!!data.dark};
+    save();render();msg('plan-msg','备份导入成功。','ok');})
+  .catch(function(){msg('plan-msg','导入失败：文件不是有效的备份 JSON，现有数据未改动。','err')});
+  ev.target.value='';});
+$('print-btn').addEventListener('click',function(){window.print()});
+render();
+})();
+</script>
+</body>
+</html>
